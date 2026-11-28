@@ -1,0 +1,76 @@
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+html, body, #root {
+  height: 100%;
+}
+
+body {
+  background: #FAF8F3;
+  color: #1C1A17;
+  font-family: 'Inter', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: #E4DAFF; border-radius: 999px; }
+::-webkit-scrollbar-track { background: transparent; }
+
+input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: #ECE5FF;
+}
+input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #6A4BFF;
+  border: 3px solid #fff;
+  box-shadow: 0 2px 8px rgba(106,75,255,0.5);
+  cursor: pointer;
+}
+input[type='range']::-moz-range-thumb {
+  width: 18px; height: 18px; border-radius: 999px; background: #6A4BFF; border: 3px solid #fff;
+}
+
+@keyframes micpulse {
+  0% { box-shadow: 0 0 0 0 rgba(106,75,255,0.45); }
+  70% { box-shadow: 0 0 0 24px rgba(106,75,255,0); }
+  100% { box-shadow: 0 0 0 0 rgba(106,75,255,0); }
+}
+.mic-pulse { animation: micpulse 1.6s infinite; }
+
+@keyframes fadeup {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.fade-up { animation: fadeup 0.32s ease both; }
+
+@keyframes sheetup {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+.sheet-up { animation: sheetup 0.3s cubic-bezier(0.16,1,0.3,1) both; }
+
+@keyframes backdrop {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.backdrop-in { animation: backdrop 0.2s ease both; }

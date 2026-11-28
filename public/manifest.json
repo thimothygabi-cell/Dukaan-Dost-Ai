@@ -1,0 +1,17 @@
+{
+  "name": "Dukaan Dost AI",
+  "short_name": "Dukaan Dost",
+  "description": "Speak in Tamil, Hindi, or English to manage shop credit, udhar, repayments, and notes.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAF8F3",
+  "theme_color": "#6A4BFF",
+  "lang": "en",
+  "categories": ["business", "productivity", "finance"],
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
