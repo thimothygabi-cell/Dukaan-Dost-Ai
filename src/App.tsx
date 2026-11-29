@@ -32,7 +32,7 @@ export default function App() {
   }, [store.auth]);
 
   if (!store.auth) {
-    return <Login onAuth={(u) => { store.setAuth(u); store.setShop({ ...store.shop, email: u.email, shopName: u.shopName, ownerName: u.ownerName }); }} remember={store.remember} setRemember={store.setRemember} />;
+    return <Login onAuth={(u) => store.setAuth(u)} remember={store.remember} setRemember={store.setRemember} />;
   }
 
   if (ledger) {

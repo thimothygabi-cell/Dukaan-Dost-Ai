@@ -1,31 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AuthUser, Customer, DictEntry, Note, ShopProfile, Snippet, Transaction, VoiceSettings } from '../types';
 
-const KEY = 'dukaan-dost-v1';
+const SESSION_KEY = 'dukaan-dost-session';
+const userDataKey = (email: string) => `dukaan-dost-user:${normalizeEmail(email)}`;
 
-interface PersistState {
-  auth: AuthUser | null;
-  customers: Customer[];
-  transactions: Transaction[];
-  notes: Note[];
-  dictionary: DictEntry[];
-  snippets: Snippet[];
-  shop: ShopProfile;
-  voice: VoiceSettings;
-  remember: boolean;
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
 }
 
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-
-const DEFAULT_SHOP: ShopProfile = {
-  shopName: 'Botrix store',
-  ownerName: 'Botrix',
-  email: '',
-  phone: '9876543210',
-  shopType: 'Other Small Business',
-  currency: 'INR (₹)',
-  theme: 'Warm Ivory (Light)',
-};
 
 const DEFAULT_VOICE: VoiceSettings = {
   spokenReplies: true,
@@ -46,50 +29,139 @@ const SEED_SNIPPETS: Snippet[] = [
   { id: uid(), label: 'Pending payments list', command: 'pending payments list' },
 ];
 
-function load(): PersistState {
-  try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      return {
-        auth: parsed.auth ?? null,
-        customers: parsed.customers ?? [],
-        transactions: parsed.transactions ?? [],
-        notes: parsed.notes ?? [],
-        dictionary: parsed.dictionary ?? SEED_DICT,
-        snippets: parsed.snippets ?? SEED_SNIPPETS,
-        shop: { ...DEFAULT_SHOP, ...parsed.shop },
-        voice: { ...DEFAULT_VOICE, ...parsed.voice },
-        remember: parsed.remember ?? true,
-      };
-    }
-  } catch {}
+function defaultShopFor(auth: AuthUser): ShopProfile {
   return {
-    auth: null,
+    shopName: auth.shopName || `${auth.ownerName}'s Shop`,
+    ownerName: auth.ownerName,
+    email: auth.email,
+    phone: '',
+    shopType: 'Other Small Business',
+    currency: 'INR (₹)',
+    theme: 'Warm Ivory (Light)',
+  };
+}
+
+interface UserData {
+  customers: Customer[];
+  transactions: Transaction[];
+  notes: Note[];
+  dictionary: DictEntry[];
+  snippets: Snippet[];
+  shop: ShopProfile;
+  voice: VoiceSettings;
+}
+
+function emptyUserData(auth: AuthUser): UserData {
+  return {
     customers: [],
     transactions: [],
     notes: [],
     dictionary: SEED_DICT,
     snippets: SEED_SNIPPETS,
-    shop: DEFAULT_SHOP,
-    voice: DEFAULT_VOICE,
-    remember: true,
+    shop: defaultShopFor(auth),
+    voice: { ...DEFAULT_VOICE },
   };
 }
 
+function loadUserData(auth: AuthUser): UserData {
+  try {
+    const raw = localStorage.getItem(userDataKey(auth.email));
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        customers: parsed.customers ?? [],
+        transactions: parsed.transactions ?? [],
+        notes: parsed.notes ?? [],
+        dictionary: parsed.dictionary ?? SEED_DICT,
+        snippets: parsed.snippets ?? SEED_SNIPPETS,
+        shop: { ...defaultShopFor(auth), ...parsed.shop, email: auth.email },
+        voice: { ...DEFAULT_VOICE, ...parsed.voice },
+      };
+    }
+  } catch {}
+  return emptyUserData(auth);
+}
+
+function saveUserData(auth: AuthUser, data: UserData) {
+  try { localStorage.setItem(userDataKey(auth.email), JSON.stringify(data)); } catch {}
+}
+
+interface SessionState {
+  auth: AuthUser | null;
+  remember: boolean;
+}
+
+function loadSession(): SessionState {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return { auth: parsed.auth ?? null, remember: parsed.remember ?? true };
+    }
+  } catch {}
+  return { auth: null, remember: true };
+}
+
+function saveSession(s: SessionState) {
+  try { localStorage.setItem(SESSION_KEY, JSON.stringify(s)); } catch {}
+}
+
+interface PersistState extends UserData {
+  auth: AuthUser | null;
+  remember: boolean;
+}
+
+function initialState(): PersistState {
+  const session = loadSession();
+  if (session.auth) {
+    const data = loadUserData(session.auth);
+    return { ...data, auth: session.auth, remember: session.remember };
+  }
+  return { ...emptyUserData({ email: '', ownerName: '', shopName: '' }), auth: null, remember: session.remember };
+}
+
 export function useStore() {
-  const [state, setState] = useState<PersistState>(load);
-  const first = useRef(true);
+  const [state, setState] = useState<PersistState>(initialState);
+  const prevEmailRef = useRef(state.auth?.email ?? null);
 
   useEffect(() => {
-    if (first.current) { first.current = false; return; }
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+    const currentEmail = state.auth?.email ?? null;
+    if (currentEmail && currentEmail !== prevEmailRef.current) {
+      prevEmailRef.current = currentEmail;
+    }
+    if (state.auth) {
+      saveUserData(state.auth, {
+        customers: state.customers,
+        transactions: state.transactions,
+        notes: state.notes,
+        dictionary: state.dictionary,
+        snippets: state.snippets,
+        shop: state.shop,
+        voice: state.voice,
+      });
+    }
+    saveSession({ auth: state.remember ? state.auth : null, remember: state.remember });
   }, [state]);
 
-  const update = useCallback((p: Partial<PersistState>) => setState((s) => ({ ...s, ...p })), []);
+  const setAuth = useCallback((auth: AuthUser | null) => {
+    setState((s) => {
+      if (s.auth) saveUserData(s.auth, {
+        customers: s.customers, transactions: s.transactions, notes: s.notes,
+        dictionary: s.dictionary, snippets: s.snippets, shop: s.shop, voice: s.voice,
+      });
+      if (!auth) {
+        prevEmailRef.current = null;
+        return { ...emptyUserData({ email: '', ownerName: '', shopName: '' }), auth: null, remember: s.remember };
+      }
+      prevEmailRef.current = auth.email;
+      const data = loadUserData(auth);
+      return { ...data, auth, remember: s.remember };
+    });
+  }, []);
 
-  const setAuth = useCallback((auth: AuthUser | null) => setState((s) => ({ ...s, auth })), []);
   const setRemember = useCallback((remember: boolean) => setState((s) => ({ ...s, remember })), []);
+
+  const update = useCallback((p: Partial<PersistState>) => setState((s) => ({ ...s, ...p })), []);
 
   const ensureCustomer = useCallback((name: string, phone?: string): Customer => {
     let created: Customer | null = null;
